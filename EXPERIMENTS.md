@@ -549,3 +549,14 @@ Confirmation of the frozen choice (step 150) and fallback (step 160), greedy, pa
 - Tooling: casebook `--history`, per-task `--sample`, structured per-case fields, an IF table by constraint type,
   trimmed cases.md; `missing_name` split from `wrong_function_name`; ckpt_eval stores per-item pass@8
   (`correct_of_8`); skill gained `references/analysis.md` (the parallel-analysis recipe) and more known traps.
+
+## Measurement fixes and reachability scan (2026-11-29, $1.17)
+- `pipeline/dev_flags.py` + `pipeline/constraints/feasibility.py`: 12 dev IF prompts (6 more in the vault) that are
+  impossible by construction, and math mt-3122 (multiple-choice target given as option text), are flagged.
+  dev_eval/ckpt_eval add a `feasible` block beside the unchanged full metrics. Past choices stand; the full metrics
+  remain the selection metric for rl1. RL pool building now drops impossible prompts (about 15 of 9,000 in rl1).
+- `pipeline.rl.reach` on the 353 unflagged step 150 failures, 8 samples at T=1: solved by at least one sample
+  220 (62%), by at least four 68 (19%), never 133. Per area: math 51/77, code 50/77, IF 119/199. Reachable
+  classes: math slips, code logic, slips and the algorithmic categories, IF under- and overshoot. Unreachable:
+  math concepts and misreads, diagrams, code conventions, IF unit confusion, ordering and unseen-new. Details in
+  `docs/analysis/2026-11-29-rl1-step150-error-analysis.md` §4. Ledger $111.10 of $135.

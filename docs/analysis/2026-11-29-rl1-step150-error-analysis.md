@@ -102,3 +102,41 @@ that trains on dev, vault or held-out types.
 **Suggested order:** #5 and #0 now (about $1.5). Then #2 and #1 (about $12, within the pre-approved probe limits).
 #4 goes to the teammate for v5. #3 is designed this week, and its calibrate check runs once the new IF families are
 coded. The ledger cap ($135, $25.07 left) covers #0–#2; #4 and rl2 need the cap raised.
+
+## 4. Reachability scan (proposal #0, done 2026-11-29, $1.17)
+
+The scan drew 8 samples at T=1 from step 150 for every failing dev case, skipping the 13 flagged items
+(`pipeline.rl.reach`; rows in `runs/rl1/reach/step150.jsonl`).
+
+| | Failures | Solved by ≥ 1 of 8 | By ≥ 4 of 8 | Never |
+|---|---|---|---|---|
+| Math | 77 | 51 | 15 | 26 |
+| Code | 77 | 50 | 16 | 27 |
+| IF | 199 | 119 | 37 | 80 |
+| **All** | **353** | **220 (62%)** | **68 (19%)** | **133 (38%)** |
+
+By the analysts' classes (any of 8 / never):
+
+- **Reachable, so RL or distillation should fix them:**
+  - math arithmetic slips 23/27 (13 at ≥ 4 of 8)
+  - code logic 16/18, code slips 11/12, the four algorithmic code categories 15/19
+  - IF undershoot 17/18, overshoot 14/19
+- **Mostly unreachable, so they need new data or a format change:**
+  - math conceptual 8/19 never and none at ≥ 4 of 8; math text misreads 4/4 never
+  - diagram math 8 of 15 never, against 18 of 62 for the rest
+  - code conventions an assert settles: 9/13 never
+  - IF unit confusion 14/20 never; IF alphabetical order 5/5 never; IF constraint interactions 4/4 never
+  - IF unseen-new 41/77 never, against 15/45 for seen
+- **Greedy history understates reachability.** Of the failures never right at any of the 12 greedy checkpoints,
+  some sample still solves 20/37 in math, 32/59 in code and 61/137 in IF.
+
+**What changes in the proposal:**
+- **#3 (rl2) gets stronger.** 62% of failures are reachable, and weighting rl2 toward prompts that pass 1–6 of 8
+  samples is the direct lever.
+- **Algorithmic code moves from "data" to "RL weighting".** It is reachable (15/19), so it needs more rl2 prompts,
+  not new SFT data.
+- **#2 (check the asserts in comments) is still right.** It targets exactly the class sampling can't reach: code
+  conventions, 9/13 never.
+- **#4 (diagram math data) is confirmed.** Diagrams are about twice as often never solved.
+- **IF:** the new legal families should target unit confusion and ordering, which are unreachable, ahead of
+  ignored elements (26/45 reachable, but only 5 at ≥ 4 of 8).
