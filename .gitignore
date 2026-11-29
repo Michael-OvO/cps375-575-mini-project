@@ -17,7 +17,8 @@ logs/
 .DS_Store
 
 # IDE
-.claude/
+.claude/*
+!.claude/skills/
 .vscode/
 .idea/
 
@@ -44,3 +45,4 @@ runs/rl1/confirm/logs_*/
 /data_hub/
 /data_rl1/
 /data_v[0-9]*/
+/runs/casebook/

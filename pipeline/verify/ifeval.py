@@ -10,9 +10,16 @@ ensure_nltk_resource()
 DetectorFactory.seed = 0  # language checks must be deterministic for rewards
 
 
+# Official checkers that redraw a given kwarg at random (here: nth_paragraph > num_paragraphs), so the verdict
+# changes from call to call. Our IFEvalG copy keeps the given value, making the impossible prompt always fail.
+USE_PATCHED = {"length_constraints:nth_paragraph_first_word"}
+
+
 def route(cid: str) -> str:
     if cid in extra.REGISTRY:
         return "extra"
+    if cid in USE_PATCHED:
+        return "ifevalg"
     if cid in instructions_registry.INSTRUCTION_DICT:
         return "official"
     if cid in ifevalg.REGISTRY:

@@ -81,3 +81,13 @@ def test_ifevalg_keeps_zero_kwargs():
         random.seed(seed)
         assert vi._instance(c, "p").get_instruction_args()["n_start"] == 0
     assert vi.check("p", [c], "Hello") == [True]
+
+
+def test_impossible_nth_paragraph_is_deterministic():
+    from pipeline.verify import ifeval as vi
+    c = [{"id": "length_constraints:nth_paragraph_first_word",
+          "kwargs": {"num_paragraphs": 1, "nth_paragraph": 2, "first_word": "delay"}}]
+    out = "Delay was all they knew."  # one paragraph; the official checker could redraw nth=1 and pass it
+    assert not any(vi.check("p", c, out)[0] for _ in range(50))
+    ok = [{"id": c[0]["id"], "kwargs": {"num_paragraphs": 2, "nth_paragraph": 2, "first_word": "delay"}}]
+    assert vi.check("p", ok, "First part.\n\nDelay came next.") == [True]

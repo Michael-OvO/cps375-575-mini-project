@@ -523,3 +523,15 @@ Confirmation of the frozen choice (step 150) and fallback (step 160), greedy, pa
 - **Submission (user, 2026-11-19): rl1 step 150.** Sampler checkpoint published (no expiry);
   `evaluation/submission.json` is the full `eval_all` output from confirmation (also at `runs/rl1/submission.json`).
   Replaces v1 (kept at `runs/v1/submission.json`). The user uploads it to Gradescope.
+
+## Tooling (2026-11-29): casebook, model-lab skill, IF checker fix
+- `pipeline/casebook.py`: offline failure casebook (HTML + markdown + JSONL + summary) of a checkpoint against a
+  baseline, with categories, flips and paired delta ± SE. rl1 step 150 vs step 0 (v4r): math +2.2 ± 1.8,
+  code +5.6 ± 2.1, IF prompt-level +16.1 ± 2.2.
+- `.claude/skills/model-lab/`: research-loop skill (orient, scan, casebook, propose with pre-registered bars, run,
+  verify, record). `pipeline.rl.ledger total` added (offline spend readout).
+- **Bug fixed:** `length_constraints:nth_paragraph_first_word` was routed to the official checker, which redraws
+  `nth_paragraph` at random when it exceeds `num_paragraphs`. 8 dev IF items (6 `if_dev`, 2 `if_dev_new`) carry
+  such an impossible constraint, so their verdict was random per call (about one item of noise per IF dev eval);
+  RL pools have none, and the public IFEval score is unaffected. Now routed to our patched copy: those items always
+  fail, as their prompts ask for the impossible. Earlier dev IF numbers stand; the difference is within noise.

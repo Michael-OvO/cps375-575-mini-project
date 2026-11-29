@@ -82,7 +82,8 @@ def sync_billing(led: Ledger) -> float:
 
 def main() -> None:
     """CLI for paid commands outside pipeline/rl (dev_eval, proxy_eval, public evals):
-    `python -m pipeline.rl.ledger reserve <usd> <what>` before (exits 4 past the cap), `... sync` after."""
+    `python -m pipeline.rl.ledger reserve <usd> <what>` before (exits 4 past the cap), `... sync` after,
+    `... total` to read the spend so far (offline)."""
     import sys
 
     led = Ledger()
@@ -93,10 +94,12 @@ def main() -> None:
             print("CAP:", e)
             sys.exit(4)
         print(f"ok: ${led.total():.2f} spent of ${led.cap:.2f}")
+    elif sys.argv[1] == "total":
+        print(f"ledger total ${led.total():.2f} of ${led.cap:.2f} cap ({LEDGER})")
     elif sys.argv[1] == "sync":
         print(f"billing since start: ${sync_billing(led):.2f}; ledger total ${led.total():.2f}")
     else:
-        raise SystemExit("usage: python -m pipeline.rl.ledger reserve <usd> <what> | sync")
+        raise SystemExit("usage: python -m pipeline.rl.ledger reserve <usd> <what> | total | sync")
 
 
 if __name__ == "__main__":
