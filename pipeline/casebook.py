@@ -23,7 +23,7 @@ import random
 from collections import Counter
 from pathlib import Path
 
-from pipeline import jsonl
+from pipeline import dev_flags, jsonl
 from pipeline.config import DATA, RUNS, SEED, STUDENT
 from pipeline.rl.equiv import compare
 from pipeline.verify import ifeval as vi
@@ -115,6 +115,14 @@ def prompt_of(task: str, item: dict) -> str:
     return item["problem"] if task == "math" else item["text"] if task == "code" else item["prompt"]
 
 
+def add_reach(cases: list[dict], rows: list[dict]) -> None:
+    """Attach pipeline.rl.reach results ({"k", "correct"}) to the matching cases."""
+    by = {(r["task"], r["id"]): {"k": r["k"], "correct": r["correct"]} for r in rows}
+    for c in cases:
+        if (c["task"], c["id"]) in by:
+            c["reach"] = by[(c["task"], c["id"])]
+
+
 def history_of(key, history: list[dict] | None) -> str | None:
     """Verdicts at each --history checkpoint, in the order given: 1 right, 0 wrong, . not evaluated."""
     if not history:
@@ -153,6 +161,9 @@ def build(run: dict, base: dict | None, dev: dict, keep_passes: bool = False, n_
             continue
         item = dev[key]
         why = {"category": "pass", "detail": ""} if r["correct"] else classify(task, item, r["output"], n_tokens)
+        flagged = dev_flags.flag(task, item)
+        if flagged and not r["correct"]:  # not the model's failure: keep the case, label it as what it is
+            why = {**why, "category": "flagged_item", "detail": f"{flagged} ({why['detail']})"}
         bwhy = None if b is None else {"category": "pass", "detail": ""} if b["correct"] else \
             classify(task, item, b["output"], n_tokens)
         cases.append({**why, "task": task, "id": cid, "flip": f,
@@ -183,6 +194,12 @@ def summary(cases: list[dict], run: dict, dev: dict, base: dict | None = None) -
             line += f"; paired delta {100 * r['diff']:+.1f} ± {100 * r['se']:.1f} (n {r['n']}, " \
                     f"McNemar p {r['p_mcnemar']:.3f})"
         lines.append(line)
+        reach = [c["reach"] for c in fails if c.get("reach")]
+        if reach:
+            k = reach[0]["k"]
+            lines.append(f"  sampled k={k} at T=1 on {len(reach)} failures: solved by at least one "
+                         f"{sum(r['correct'] > 0 for r in reach)}, by at least half "
+                         f"{sum(r['correct'] >= k / 2 for r in reach)}, never {sum(r['correct'] == 0 for r in reach)}")
         stab = Counter(stability(c.get("history")) for c in fails)
         if stab - Counter({"": stab[""]}):
             lines.append(f"  over the history checkpoints: never right {stab['never_right']}, "
@@ -303,12 +320,16 @@ def main() -> None:
     p.add_argument("--history", type=Path, nargs="+", default=None,
                    help="evals of earlier checkpoints, in step order; each case gets a verdict string like 0011")
     p.add_argument("--max_chars", type=int, default=4000, help="trim outputs in cases.md (0 = no trim)")
+    p.add_argument("--reach", type=Path, default=None,
+                   help="pipeline.rl.reach output: adds how many of k samples solve each failure")
     a = p.parse_args()
     dev, n_vault = load_dev(a.vault)
     run = load_rows(a.run)
     base = load_rows(a.baseline) if a.baseline else None
     history = [load_rows(h) for h in a.history] if a.history else None
     cases = build(run, base, dev, keep_passes=a.all, n_tokens=_tokens(), history=history)
+    if a.reach:
+        add_reach(cases, jsonl.read(a.reach))
     dropped = sum(1 for k in run if k not in dev)
     head = [f"run: {a.run}", f"baseline: {a.baseline or 'none'}",
             *([f"history: {' '.join(h.stem for h in a.history)}"] if a.history else []),

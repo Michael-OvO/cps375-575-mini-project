@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pipeline import formats, jsonl
 from pipeline.code_format import modules_in_tests
 from pipeline.config import DATA, RUNS, SEED
+from pipeline.constraints.feasibility import impossible
 from pipeline.constraints.sample import DEV_ONLY_IDS, render_prompt, sample_constraints
 from pipeline.dev import is_code_dev
 from pipeline.generate.if_rlvr import HELD_OUT
@@ -241,6 +242,9 @@ def build_if(leak, excluded_types: set[str], trap_bases: set[str], rng: random.R
             return False
         if not all(data_gates.kwargs_deterministic(c, prompt) for c in cons):
             drops["nondeterministic"] += 1
+            return False
+        if impossible(cons):  # no response can pass: a zero-reward group, and a wrong lesson if it ever passes
+            drops["impossible"] += 1
             return False
         return True
 

@@ -10,7 +10,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from pipeline import formats, jsonl
+from pipeline import dev_flags, formats, jsonl
 from pipeline.config import DATA, STUDENT
 from pipeline.verify import code as vc
 from pipeline.verify import ifeval as vi
@@ -83,7 +83,23 @@ async def score_items(sampler, math: list[dict], code: list[dict], ifd: list[dic
     if unseen_new:  # data/if_dev_new.jsonl: first constraint is one of the 6 v2 held-out types
         result["ifeval_unseen_new"] = if_metric(unseen_new)
         result["counts"]["ifeval_unseen_new"] = len(unseen_new)
+    result["feasible"] = feasible_metrics(math, math_ok, ifd, if_scores)
     return result
+
+
+def feasible_metrics(math: list[dict], math_ok: list, ifd: list[dict], if_scores: list) -> dict:
+    """The same metrics without the items in pipeline.dev_flags (impossible IF prompts, known grader mismatches).
+    Reported beside the full metrics; the full ones stay the selection metric for past runs."""
+    m = [ok for i, ok in zip(math, math_ok) if not dev_flags.flag("math", i)]
+    keep = [(kind, s) for i, (kind, s) in zip(ifd, if_scores) if not dev_flags.flag("if", i)]
+    out = {"math": sum(m) / max(len(m), 1)}
+    for kind, key in (("seen", "ifeval_seen"), ("unseen", "ifeval_unseen"), ("unseen_new", "ifeval_unseen_new")):
+        scores = [s for k, s in keep if k == kind]
+        if scores:
+            out[key] = if_metric(scores)
+    out["excluded"] = sorted(i["id"] for t, items in (("math", math), ("if", ifd)) for i in items
+                             if dev_flags.flag(t, i))
+    return out
 
 
 def _load(name: str, split: str, limit: int | None) -> list[dict]:

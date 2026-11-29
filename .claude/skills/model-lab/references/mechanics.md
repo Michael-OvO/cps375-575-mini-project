@@ -58,7 +58,21 @@ Reuse first: `runs/<run>/evals/step*.json` (RL checkpoints), `runs/<run>/dev.jso
 All are greedy, 4,096 max tokens for math and code. `--split vault` exists on dev_eval: only for a frozen final
 candidate, and log each use in EXPERIMENTS.md.
 
-pass@k (to tell "never solves" from "solves sometimes"): ckpt_eval records pass@1 and pass@8 at T=1 on 100
+Reachability of every failure (pass@8 per failing case, about $1.5 per checkpoint; resumable, `--dry_run` prints
+the estimate):
+
+```bash
+.venv/bin/python -m pipeline.rl.reach --checkpoint_path tinker://... --cases runs/casebook/<label>/cases.jsonl --out runs/<run>/reach/step<N>.jsonl
+HF_HUB_OFFLINE=1 .venv/bin/python -m pipeline.casebook ... --reach runs/<run>/reach/step<N>.jsonl   # adds it per case
+```
+
+Flagged dev items (`pipeline/dev_flags.py`: IF prompts impossible by construction, via
+`constraints/feasibility.py`, plus known grader mismatches) are labelled `flagged_item` in the casebook, skipped by
+reach, and left out of the `feasible` block that dev_eval and ckpt_eval now add beside the full metrics. Full
+metrics stay the selection metric for past runs; quote both when they differ. RL pool building drops impossible
+prompts (`drops["impossible"]`).
+
+pass@k on the seeded subset (to tell "never solves" from "solves sometimes"): ckpt_eval records pass@1 and pass@8 at T=1 on 100
 seeded dev items per task (`passk` in its JSON; rl1 step 150, pass@1 → pass@8: math 76 → 92, code 68 → 90, IF 48 → 74; pass@1 here is
 sampled at T=1, not greedy, and greedy on the same subset is higher: math 84, code 80). It covers 100 items, not
 the whole split; say so when quoting it. Evals run after 2026-11-29 also store `correct_of_8` per item. For other ids, sample with `student.Sampler.answer(n=8,
@@ -161,8 +175,8 @@ Changing `evaluation/submission.json` is the user's decision; Gradescope upload 
   missing-import slips, and matters for any format probe.
 - Math multiple-choice dev targets are inconsistent (option letter vs option text); no single answer format passes
   all of them.
-- IF dev has impossible prompts by construction (12 outside the vault as of 2026-11-29, e.g. all-caps title together
-  with all-lowercase). Their failures are not model failures. `detectable_format:constrained_response` passes if the
+- IF dev has impossible prompts by construction (12 outside the vault, 6 in it, e.g. all-caps title together
+  with all-lowercase); `dev_flags` marks them. Their failures are not model failures. `detectable_format:constrained_response` passes if the
   phrase appears anywhere.
 - The loop detector (`rewards.loop_onset`) works on words: it misses runaway number lists and loops in scripts
   without spaces, so `cut_off` without `_loop` can still be degenerate.

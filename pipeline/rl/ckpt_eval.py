@@ -25,6 +25,25 @@ def _tok(sampler: Sampler, texts: list[str]) -> int:
     return sum(len(sampler.renderer.tokenizer.encode(t)) for t in texts)
 
 
+async def sample_k(sampler: Sampler, task: str, item: dict, k: int = K) -> tuple[str, list[str], list[bool]]:
+    """k samples at T=1 with the eval prompt and cap, each scored with the eval verifier: (prompt, texts, oks)."""
+    if task == "math":
+        p, cap = formats.math_prompt(item["problem"]), 4096
+    elif task == "code":
+        p, cap = formats.code_prompt(item["text"], item["tests"]), 4096
+    else:
+        p, cap = item["prompt"], 1024
+    texts = await sampler.answer(p, max_tokens=cap, temperature=1.0, n=k)
+    if task == "math":
+        oks = [await vm.equivalent(vm.answer_of(t), item["target"]) for t in texts]
+    elif task == "code":
+        tests = item["tests"] + item.get("hidden_tests", [])
+        oks = [await asyncio.to_thread(vc.run_tests, vc.extract_code(t), tests, 30) for t in texts]
+    else:
+        oks = [vi.score(item["prompt"], item["constraints"], t)["prompt_strict"] for t in texts]
+    return p, texts, oks
+
+
 async def passk(sampler: Sampler, math, code, ifd) -> tuple[dict, list[str], list[str]]:
     rng = random.Random(SEED)
     subsets = {"math": rng.sample(math, min(PASSK_N, len(math))), "code": rng.sample(code, min(PASSK_N, len(code))),
@@ -33,23 +52,10 @@ async def passk(sampler: Sampler, math, code, ifd) -> tuple[dict, list[str], lis
     sem = asyncio.Semaphore(16)
 
     async def one(task, item):
-        if task == "math":
-            p, cap = formats.math_prompt(item["problem"]), 4096
-        elif task == "code":
-            p, cap = formats.code_prompt(item["text"], item["tests"]), 4096
-        else:
-            p, cap = item["prompt"], 1024
         async with sem:
-            texts = await sampler.answer(p, max_tokens=cap, temperature=1.0, n=K)
+            p, texts, oks = await sample_k(sampler, task, item)
         prompts.append(p)
         outs.extend(texts)
-        if task == "math":
-            oks = [await vm.equivalent(vm.answer_of(t), item["target"]) for t in texts]
-        elif task == "code":
-            tests = item["tests"] + item.get("hidden_tests", [])
-            oks = [await asyncio.to_thread(vc.run_tests, vc.extract_code(t), tests, 30) for t in texts]
-        else:
-            oks = [vi.score(item["prompt"], item["constraints"], t)["prompt_strict"] for t in texts]
         return task, item["id"], oks
 
     res = await asyncio.gather(*(one(t, i) for t, items in subsets.items() for i in items))
