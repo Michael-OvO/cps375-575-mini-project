@@ -560,3 +560,17 @@ Confirmation of the frozen choice (step 150) and fallback (step 160), greedy, pa
   classes: math slips, code logic, slips and the algorithmic categories, IF under- and overshoot. Unreachable:
   math concepts and misreads, diagrams, code conventions, IF unit confusion, ordering and unseen-new. Details in
   `docs/analysis/2026-11-29-rl1-step150-error-analysis.md` §4. Ledger $111.10 of $135.
+
+## rl2 design (2026-11-29, spec only, $0)
+- `docs/superpowers/specs/2026-11-29-rl2-design.md` (supersedes final-round §4.3).
+- Changes:
+  - a frontier sampler (Beta pass-rate estimates, p(1−p) weights, 15% anchors, refill of constant groups up to 2×
+    sampling, flaky-verdict guard);
+  - calibration on the start checkpoint;
+  - code pool re-stratified, with regex and heap recovered: all 202 regex and 201/202 heap references had
+    top-level imports and were dropped as reference fails in rl1;
+  - new legal IF families with a legality table;
+  - IF length floor; gated SFT priority for all-fail strata;
+  - `caps.math` 4,096;
+  - choice on the feasible dev sum.
+- Probes P1–P4 under the pre-approved envelope. Estimated total about $115; needs the cap raised.
