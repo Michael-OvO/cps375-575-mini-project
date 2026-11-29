@@ -76,7 +76,10 @@ def code_category(output: str, tests: list[str], hidden: list[str]) -> dict:
     if failed_given == failed_hidden == 0:
         cat = "pass"
     elif "NameError" in detail and failed_given == len(tests):
-        cat = "wrong_function_name"
+        # Only a name the tests call is a naming mistake; any other undefined name is a missing import or helper.
+        m = re.search(r"name '(\w+)' is not defined", detail)
+        called = {n for t in tests for n in re.findall(r"\b([A-Za-z_]\w*)\s*\(", t)}
+        cat = "wrong_function_name" if m and m.group(1) in called else "missing_name"
     elif failed_given:
         cat = "fails_given_tests"
     else:

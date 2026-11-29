@@ -59,8 +59,9 @@ All are greedy, 4,096 max tokens for math and code. `--split vault` exists on de
 candidate, and log each use in EXPERIMENTS.md.
 
 pass@k (to tell "never solves" from "solves sometimes"): ckpt_eval records pass@1 and pass@8 at T=1 on 100
-seeded dev items per task (`passk` in its JSON; rl1 step 150: math 76→92, code 68→90, IF 48→74). It covers 100
-items, not the whole split; say so when quoting it. For other ids, sample with `student.Sampler.answer(n=8,
+seeded dev items per task (`passk` in its JSON; rl1 step 150, pass@1 → pass@8: math 76 → 92, code 68 → 90, IF 48 → 74; pass@1 here is
+sampled at T=1, not greedy, and greedy on the same subset is higher: math 84, code 80). It covers 100 items, not
+the whole split; say so when quoting it. Evals run after 2026-11-29 also store `correct_of_8` per item. For other ids, sample with `student.Sampler.answer(n=8,
 temperature=1.0)` and reserve the cost first.
 
 ## 3. Casebook
@@ -71,11 +72,15 @@ HF_HUB_OFFLINE=1 .venv/bin/python -m pipeline.casebook --run <new eval> --baseli
 
 Offline; 20 s idle, minutes when the machine is busy (code tests rerun), so run it in the background and read
 `summary.txt`. Output in `runs/casebook/<label>/` (gitignored: it holds dev items). `--all` keeps passes too;
-`--sample N` prints a seeded random sample. Categories:
+`--sample N` prints a seeded random sample of N per task; `--history <evals>` adds per-case verdict strings;
+`--max_chars` trims outputs in cases.md (default 4,000, with a cut marker). Fields per case beyond category and
+detail: `tokens`, `failed_constraints` (IF), `failed_given`/`failed_hidden` (code), `baseline_category`,
+`baseline_detail`, `history`. Categories:
 
 - math: `wrong_answer` (detail: answered X, target Y), `no_answer_line`, `cut_off` / `cut_off_loop` (hit the token
   cap; loop = repeated chunk detected).
-- code: `fails_given_tests`, `fails_hidden_only`, `wrong_function_name`, `syntax_error`, `import_or_toplevel_error`,
+- code: `fails_given_tests`, `fails_hidden_only`, `wrong_function_name` (a name the tests call is undefined),
+  `missing_name` (another undefined name, usually a missing import), `syntax_error`, `import_or_toplevel_error`,
   `no_code_block`, `timeout`, `timeout_on_import`, `cut_off` (`error_analysis.code_category`).
 - if: `failed:<constraint id>`, `failed_several`, `cut_off`, `verdict_mismatch` (eval said fail, recheck finds no
   failing constraint: look at the grader before trusting it).
@@ -144,6 +149,25 @@ Changing `evaluation/submission.json` is the user's decision; Gradescope upload 
 
 ## 8. Known traps
 
+- Ad-hoc scripts run by path need `PYTHONPATH=.` (or use `python -m`).
+- Files holding vault outputs sit beside ordinary ones (`runs/*/confirm/vault*`); don't open them before a
+  frozen confirmation.
+- Where definitions live: HELD_OUT IF types in `pipeline/generate/if_rlvr.py`; DEV_ONLY project types are
+  `extra.REGISTRY[id].dev_only`; RL strata and pools in `runs/rl1/pools/`, schedule in `runs/rl1/schedule.json`.
+- Rejected RL branches (rl1 `step170`, `step170b`) are not part of the main line; leave them out of histories and
+  moving averages.
+- Code: RL rewards and preflight give 0 to answers with top-level imports the tests don't use
+  (`preflight.top_level_unsafe`). This shapes code style (imports inside functions or none), plausibly causes
+  missing-import slips, and matters for any format probe.
+- Math multiple-choice dev targets are inconsistent (option letter vs option text); no single answer format passes
+  all of them.
+- IF dev has impossible prompts by construction (12 outside the vault as of 2026-11-29, e.g. all-caps title together
+  with all-lowercase). Their failures are not model failures. `detectable_format:constrained_response` passes if the
+  phrase appears anywhere.
+- The loop detector (`rewards.loop_onset`) works on words: it misses runaway number lists and loops in scripts
+  without spaces, so `cut_off` without `_loop` can still be degenerate.
+- Teacher-generated data cost: estimate tokens × the teacher prefill/sample prices; there is no measured
+  per-problem figure yet.
 - The course math scorer reads the LAST `ANSWER:` line anywhere in the text; our RL grader anchors at the end.
   A trailing restatement can change the graded answer.
 - A score of 0.0 from a missing file is a bug, not a result; dev_eval raises instead. Check n on every number.

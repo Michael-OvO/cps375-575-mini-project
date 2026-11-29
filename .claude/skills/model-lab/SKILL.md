@@ -11,7 +11,8 @@ the researcher makes the calls. The loop:
 **Orient → Scan → Look at cases → Propose → (researcher decides) → Run → Verify → Record**
 
 The researcher can enter at any step ("just show me failures", "run this probe I designed", "did v5 help?").
-Start where they are; don't force the whole loop.
+Start where they are; don't force the whole loop. For a thorough pass over every failure, with one analyst per
+area in parallel, follow `references/analysis.md`.
 
 ## Who decides what
 
@@ -41,8 +42,9 @@ explicit OK in chat. If the spec has been superseded, the newest spec in `docs/s
 
 Before proposing anything, read: the tail of `EXPERIMENTS.md`, the newest spec in `docs/superpowers/specs/`
 (its timeline gives the deadlines; count days from today's date), `runs/README.md`, and the spend so far
-(`.venv/bin/python -m pipeline.rl.ledger total`, offline). State in two or three lines: current submission, best
-checkpoint so far, money left, days left. If any of these is unclear from the files, say so rather than guessing.
+(`.venv/bin/python -m pipeline.rl.ledger total`, offline). State in two or three lines: current submission, the
+run's frozen choice (`runs/<run>/selection.json`; dev alone may favour a neighbour, so say which you mean), money
+left, days left. If any of these is unclear from the files, say so rather than guessing.
 
 Budget caveat: the ledger cap in `runs/rl1/budget.json` is still rl1's $135, while the final-round spec approves
 $250 more. Until the cap is raised, reservations past $135 are refused. Before the first final-round paid call,
@@ -61,8 +63,13 @@ than what we hand in". For rl1 these differ: step 0 is v4r, not the published v4
 smaller than the EXPERIMENTS.md deltas against v4.
 
 ```bash
-HF_HUB_OFFLINE=1 .venv/bin/python -m pipeline.casebook --run <eval of new ckpt> --baseline <eval of baseline> --name <run>-<step> --sample 10
+HF_HUB_OFFLINE=1 .venv/bin/python -m pipeline.casebook --run <eval of new ckpt> --baseline <eval of baseline> \
+    --name <run>-<step> --sample 5 [--history <the run's evals in step order>]
 ```
+
+`--history` gives every case a verdict string across checkpoints (`000010000001`) and counts never-right vs
+flipping failures; use it whenever a run has several checkpoint evals (leave out rejected branches such as
+`step170*`).
 
 It is offline and free, but slow when the machine is busy (20 s idle, several minutes under load, because
 it reruns code tests): run it in the background and read `summary.txt` afterwards instead of piping the output
@@ -74,14 +81,15 @@ category breakdown, broken/fixed counts, and the paired delta ± SE with McNemar
 baseline's category (`baseline_category`). Vault items are excluded unless `--vault`; keep it that way unless
 the candidate is frozen.
 
-Report the printed summary as is, then point the researcher at the HTML page (send it with SendUserFile, display
-"render"). Do not re-summarize categories into a story yet.
+Report the summary as is, naming the split and the baseline, then point the researcher at the HTML page (send it
+with SendUserFile, display "render"; a subagent without that tool gives the path). Do not re-summarize categories
+into a story yet.
 
 ## 3. Look at cases (the honest part)
 
 The researcher looks at failures one at a time; your job is to make that fast and to not steer it.
 
-- **Start from the random sample** (`--sample`), not from cases you picked. Hand-picked examples confirm whatever
+- **Start from the random sample** (`--sample N` draws N per task), not from cases you picked. Hand-picked examples confirm whatever
   hypothesis you already had. Show the category view beside it, never instead of it.
 - **One case per message when walking in chat,** unless the researcher asks for several at once ("the first
   two"); then show that many, each in full. "First" means the order of the seeded random sample. For each case:
@@ -155,7 +163,8 @@ are for a single confirmation of a frozen choice and never switch between candid
 
 ## Reporting style
 
-Every number gets its n and SE (or says why it has none). Say what you did not check. Distinguish a measured
+Every number gets its n and SE (or says why it has none) and names its split and baseline ("dev, vs step 0").
+Say what you did not check. Distinguish a measured
 result from an estimate. When a result is bad news for the researcher's idea, say so plainly with the numbers.
 
 ## References
@@ -164,3 +173,5 @@ result from an estimate. When a result is bad news for the researcher's idea, sa
   Read before running anything paid.
 - `references/decisions.md`: probe card template, default bars, paired statistics, selection and confirmation
   rules. Read when proposing or verifying.
+- `references/analysis.md`: full error analysis with parallel per-area analysts, the batch reading protocol for
+  them, and how to synthesize. Read when the researcher wants every failure analysed.

@@ -531,7 +531,21 @@ Confirmation of the frozen choice (step 150) and fallback (step 160), greedy, pa
 - `.claude/skills/model-lab/`: research-loop skill (orient, scan, casebook, propose with pre-registered bars, run,
   verify, record). `pipeline.rl.ledger total` added (offline spend readout).
 - **Bug fixed:** `length_constraints:nth_paragraph_first_word` was routed to the official checker, which redraws
-  `nth_paragraph` at random when it exceeds `num_paragraphs`. 8 dev IF items (6 `if_dev`, 2 `if_dev_new`) carry
+  `nth_paragraph` at random when it exceeds `num_paragraphs`. 8 IF items (4 dev, 4 vault) carry
   such an impossible constraint, so their verdict was random per call (about one item of noise per IF dev eval);
   RL pools have none, and the public IFEval score is unaffected. Now routed to our patched copy: those items always
   fail, as their prompts ask for the impossible. Earlier dev IF numbers stand; the difference is within noise.
+
+## Error analysis of rl1 step 150 (2026-11-29, $0)
+- Three parallel analysts (math, code, IF) read every dev failure offline with the model-lab skill. Synthesis and
+  ranked next-iteration proposal: `docs/analysis/2026-11-29-rl1-step150-error-analysis.md` (full reports in the
+  gitignored `runs/casebook/rl1-150/analysis/`).
+- Never right at any of 12 checkpoints: math 37/78, code 59/77, IF 148/211 failures. Greedy has been flat since step
+  120, and pass@8 barely moved (math 91 → 92, code 87 → 90 on the 100-item subsets): RL sharpened, it did not widen.
+- Coverage holes: diagram math fails 16/26 (62% vs 21%); four algorithmic code categories fail 19/34 (56% vs 19%);
+  IF unseen types fail on unfamiliar elements (44) and unit confusion (18).
+- Measurement: 12 impossible IF dev prompts (+6 in the vault), about 26 checker-strictness cases, and 1 math
+  multiple-choice target. No code test or reference is wrong.
+- Tooling: casebook `--history`, per-task `--sample`, structured per-case fields, an IF table by constraint type,
+  trimmed cases.md; `missing_name` split from `wrong_function_name`; ckpt_eval stores per-item pass@8
+  (`correct_of_8`); skill gained `references/analysis.md` (the parallel-analysis recipe) and more known traps.

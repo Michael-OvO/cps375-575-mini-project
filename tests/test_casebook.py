@@ -34,8 +34,8 @@ def test_build_keeps_failures_and_fixes_with_categories():
 
 def test_cut_off_needs_token_count():
     out = " ".join(f"step{i}" for i in range(50))  # no repeated chunk, so no loop
-    assert cb.classify("math", DEV[("math", "mt-1")], out, lambda s: 4096)[0] == "cut_off"
-    assert cb.classify("math", DEV[("math", "mt-1")], out, None)[0] == "no_answer_line"
+    assert cb.classify("math", DEV[("math", "mt-1")], out, lambda s: 4096)["category"] == "cut_off"
+    assert cb.classify("math", DEV[("math", "mt-1")], out, None)["category"] == "no_answer_line"
 
 
 def test_load_dev_excludes_vault_by_default(tmp_path, monkeypatch):
@@ -79,4 +79,23 @@ def test_baseline_category_is_recorded():
     run = {("math", "mt-1"): {"correct": False, "output": "ANSWER: 3"}}
     base = {("math", "mt-1"): {"correct": False, "output": "ANSWER: 5"}}
     c = cb.build(run, base, DEV)[0]
-    assert c["flip"] == "still_failing" and c["baseline_category"].startswith("wrong_answer: ") and "'5'" in c["baseline_category"]
+    assert c["flip"] == "still_failing" and c["baseline_category"] == "wrong_answer" and "'5'" in c["baseline_detail"]
+
+
+def test_history_and_stability():
+    h = [{("math", "mt-1"): {"correct": False}}, {}, {("math", "mt-1"): {"correct": True}}]
+    assert cb.history_of(("math", "mt-1"), h) == "0.1" and cb.stability("0.1") == "flipping"
+    assert cb.stability("000") == "never_right" and cb.history_of(("math", "mt-1"), None) is None
+
+
+def test_if_case_lists_failed_constraints():
+    why = cb.classify("if", DEV[("if", "ifdev-1")], "hi, there", None)
+    assert why["failed_constraints"] == ["punctuation:no_comma"] and why["category"] == "failed:punctuation:no_comma"
+
+
+def test_missing_import_is_not_a_wrong_function_name():
+    from pipeline.error_analysis import code_category
+    out = "```python\ndef f(x):\n    return math.sqrt(x)\n```"
+    assert code_category(out, ["assert f(4) == 2"], [])["category"] == "missing_name"
+    out = "```python\ndef g(x):\n    return 2\n```"
+    assert code_category(out, ["assert f(4) == 2"], [])["category"] == "wrong_function_name"

@@ -50,14 +50,15 @@ async def passk(sampler: Sampler, math, code, ifd) -> tuple[dict, list[str], lis
             oks = [await asyncio.to_thread(vc.run_tests, vc.extract_code(t), tests, 30) for t in texts]
         else:
             oks = [vi.score(item["prompt"], item["constraints"], t)["prompt_strict"] for t in texts]
-        return task, oks
+        return task, item["id"], oks
 
     res = await asyncio.gather(*(one(t, i) for t, items in subsets.items() for i in items))
     out = {}
     for task in subsets:
-        rows = [oks for t, oks in res if t == task]
-        out[task] = {"pass1": sum(sum(o) / K for o in rows) / len(rows),
-                     "pass8": sum(any(o) for o in rows) / len(rows)}
+        rows = {i: oks for t, i, oks in res if t == task}
+        out[task] = {"pass1": sum(sum(o) / K for o in rows.values()) / len(rows),
+                     "pass8": sum(any(o) for o in rows.values()) / len(rows),
+                     "correct_of_8": {i: sum(o) for i, o in rows.items()}}  # per item, for reachability
     return out, prompts, outs
 
 
